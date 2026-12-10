@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import os
+import AppKit
 
 /// Checks, starts and stops a local Ollama server.
 @MainActor
@@ -22,6 +23,7 @@ public final class OllamaServer {
     @ObservationIgnored private let pollInterval: Duration
     @ObservationIgnored private let fetchModels: @Sendable (URL) async throws -> [OllamaModel]
     @ObservationIgnored private var process: Process?
+    @ObservationIgnored private var terminationObserver: NSObjectProtocol?
 
     private static let log = Logger(subsystem: "OllamaLauncher", category: "server")
 
@@ -202,6 +204,29 @@ public final class OllamaServer {
         while ContinuousClock.now < deadline, ProcessInspector.identity(of: orphan.pid) == orphan {
             try? await Task.sleep(for: .milliseconds(100))
         }
+    }
+    
+    // MARK: - App lifecycle
+
+    /// Ties the server to the app's lifetime: stops an orphan from an earlier run now,
+    /// and stops the server this app started when the app quits.
+    ///
+    /// Call once, early in the app's launch, and wait for it before `startIfNeeded()`.
+    /// Whether to start the server is still up to the app.
+    public func attachToAppLifecycle() async {
+        guard terminationObserver == nil else { return }
+
+        terminationObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.stopIfStartedHere()
+            }
+        }
+
+        await reapOrphan()
     }
 
     // MARK: - Talking to the server

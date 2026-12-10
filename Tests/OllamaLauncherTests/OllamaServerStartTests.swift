@@ -1,5 +1,6 @@
 import Testing
 import Foundation
+import AppKit
 @testable import OllamaLauncher
 
 private struct NoAnswer: Error {}
@@ -245,5 +246,31 @@ final class OllamaServerStartTests {
         #expect(server.isStartedHere)
         #expect(LaunchRecord(url: recordURL).runningProcess() == launched)
         server.stopIfStartedHere()
+    }
+    
+    // MARK: - App lifecycle
+
+    @Test("Stops an orphan from an earlier run when attached")
+    func reapsOnAttach() async throws {
+        let orphan = try launchOrphan()
+        let identity = try #require(ProcessInspector.identity(of: orphan.processIdentifier))
+        try LaunchRecord(url: recordURL).save(identity)
+        let server = server(executable: nil, answersFrom: nil)
+
+        await server.attachToAppLifecycle()
+
+        #expect(await waitUntil { !orphan.isRunning })
+    }
+
+    @Test("Stops the server it started when the app quits")
+    func stopsOnQuit() async throws {
+        let server = server(executable: try longRunning(), answersFrom: 1)
+        await server.attachToAppLifecycle()
+        await server.startIfNeeded()
+        #expect(server.isStartedHere)
+
+        NotificationCenter.default.post(name: NSApplication.willTerminateNotification, object: nil)
+
+        #expect(await waitUntil { !server.isStartedHere })
     }
 }
