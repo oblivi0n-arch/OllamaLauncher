@@ -105,3 +105,8 @@ It was also checked by hand with a real Ollama, wired into DevNotch:
 
 - **An app without the App Sandbox.** Starting `ollama` and stopping it with a signal isn't allowed inside the sandbox.
 - **Ollama**, to start a server. Checking a server works with any address, local or remote.
+
+
+## License
+
+MIT. In short: use the code however you like, in any project, open or closed. The one condition is to keep the copyright notice and the license text with it. See [LICENSE](LICENSE).
