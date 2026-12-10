@@ -8,8 +8,25 @@ This is my first Swift package. Three of my apps (DevNotch, Sariel and Ashira) s
 
 ## Installation
 
-<!-- quieta:installation -->
-<!-- /quieta:installation -->
+In Xcode: **File → Add Package Dependencies…**, paste the repository URL and pick the `OllamaLauncher` library for your app's target:
+
+```
+https://github.com/oblivi0n-arch/OllamaLauncher
+```
+
+In a `Package.swift`:
+
+```swift
+dependencies: [
+    .package(url: "https://github.com/oblivi0n-arch/OllamaLauncher.git", from: "0.1.0")
+],
+targets: [
+    .target(
+        name: "MyApp",
+        dependencies: ["OllamaLauncher"]
+    )
+]
+```
 
 ## Usage
 
