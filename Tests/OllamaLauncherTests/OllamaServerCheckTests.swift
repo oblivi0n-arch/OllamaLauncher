@@ -10,12 +10,15 @@ struct OllamaServerCheckTests {
     nonisolated private static let models = [OllamaModel(name: "qwen3.5:9b", size: 1)]
     private static let runnable = [URL(filePath: "/bin/sleep")]
 
+    private static let unusedRecord = FileManager.default.temporaryDirectory
+        .appending(path: "unused-ollama.json")
+
     private func server(
         host: String = "localhost",
         executables: [URL] = runnable,
         answers: Bool
     ) -> OllamaServer {
-        OllamaServer(host: host, executableCandidates: executables) { _ in
+        OllamaServer(host: host, launchRecord: Self.unusedRecord, executableCandidates: executables) { _ in
             guard answers else { throw NoAnswer() }
             return Self.models
         }
