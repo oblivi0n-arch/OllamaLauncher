@@ -190,9 +190,12 @@ public final class OllamaServer {
     /// another process, that process is left alone.
     public func reapOrphan() async {
         guard !isStartedHere else { return }
-        defer { launchRecord.clear() }
 
-        guard let orphan = launchRecord.runningProcess() else { return }
+        // Read and clear first: a server started while this waits saves a fresh record.
+        let orphan = launchRecord.runningProcess()
+        launchRecord.clear()
+
+        guard let orphan else { return }
         kill(orphan.pid, SIGTERM)
 
         let deadline = ContinuousClock.now + .seconds(2)
