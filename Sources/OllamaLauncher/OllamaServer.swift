@@ -180,6 +180,26 @@ public final class OllamaServer {
             state = .unreachable
         }
     }
+    
+    // MARK: - Orphans
+
+    /// Stops an `ollama serve` that this app started in an earlier run but never stopped,
+    /// because the app crashed or was force-quit. Call once, early in the app's launch.
+    ///
+    /// Only the exact process that was recorded is stopped: if its PID now belongs to
+    /// another process, that process is left alone.
+    public func reapOrphan() async {
+        guard !isStartedHere else { return }
+        defer { launchRecord.clear() }
+
+        guard let orphan = launchRecord.runningProcess() else { return }
+        kill(orphan.pid, SIGTERM)
+
+        let deadline = ContinuousClock.now + .seconds(2)
+        while ContinuousClock.now < deadline, ProcessInspector.identity(of: orphan.pid) == orphan {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+    }
 
     // MARK: - Talking to the server
 

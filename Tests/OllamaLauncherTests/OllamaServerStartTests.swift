@@ -194,4 +194,56 @@ final class OllamaServerStartTests {
         await start.value
         #expect(server.state == .unreachable)
     }
+    
+    // MARK: - Orphans
+
+    private func launchOrphan() throws -> Process {
+        let orphan = Process()
+        orphan.executableURL = try longRunning()
+        orphan.arguments = ["serve"]
+        try orphan.run()
+        return orphan
+    }
+
+    @Test("Stops an ollama serve left over from an earlier run")
+    func reapsOrphan() async throws {
+        let orphan = try launchOrphan()
+        let identity = try #require(ProcessInspector.identity(of: orphan.processIdentifier))
+        try LaunchRecord(url: recordURL).save(identity)
+        let server = server(executable: nil, answersFrom: nil)
+
+        await server.reapOrphan()
+
+        #expect(await waitUntil { !orphan.isRunning })
+        #expect(LaunchRecord(url: recordURL).read() == nil)
+    }
+
+    @Test("Leaves alone a process that only shares the recorded PID")
+    func sparesReusedPID() async throws {
+        let other = try launchOrphan()
+        defer { other.terminate() }
+        let current = try #require(ProcessInspector.identity(of: other.processIdentifier))
+        try LaunchRecord(url: recordURL).save(
+            ProcessIdentity(pid: current.pid, name: current.name, startTime: current.startTime - 1)
+        )
+        let server = server(executable: nil, answersFrom: nil)
+
+        await server.reapOrphan()
+
+        #expect(other.isRunning)
+        #expect(LaunchRecord(url: recordURL).read() == nil)
+    }
+
+    @Test("Doesn't stop the ollama serve this server started")
+    func sparesOwnProcess() async throws {
+        let server = server(executable: try longRunning(), answersFrom: 1)
+        await server.startIfNeeded()
+        let launched = try #require(LaunchRecord(url: recordURL).runningProcess())
+
+        await server.reapOrphan()
+
+        #expect(server.isStartedHere)
+        #expect(LaunchRecord(url: recordURL).runningProcess() == launched)
+        server.stopIfStartedHere()
+    }
 }
